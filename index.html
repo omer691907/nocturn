@@ -1,0 +1,3239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Nocturne — AI Reading Studio</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
+
+  <!-- Client-Side Format Engines (EPUB, PDF, DOCX) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg-0: #09090B;
+      --bg-1: #111115;
+      --bg-2: #18181E;
+      --bg-3: #22222A;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text-0: #F4F4F6;
+      --text-1: #D4D4DC;
+      --text-2: #8E8E9A;
+      --accent: #E2B978;
+      --accent-soft: rgba(226, 185, 120, 0.14);
+      --accent-glow: rgba(226, 185, 120, 0.28);
+      --danger: #E56B6F;
+      --success: #6FCF97;
+      --blue: #7AA2F7;
+
+      /* Reader Theme Variables */
+      --r-bg: #09090B;
+      --r-text: #DCDCE2;
+      --r-muted: #787885;
+      --r-font: 'Literata', Georgia, serif;
+      --r-size: 18px;
+      --r-lh: 1.78;
+      --r-pad: 22px;
+      --r-align: left;
+
+      --spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-0);
+      color: var(--text-0);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100%;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
+
+    /* App Layout */
+    #appShell {
+      min-height: 100vh;
+      padding-top: calc(var(--safe-top) + 64px);
+      padding-bottom: calc(var(--safe-bottom) + 86px);
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    /* Top Header */
+    .top-header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 40;
+      padding: calc(var(--safe-top) + 12px) 18px 12px;
+      background: rgba(9, 9, 11, 0.82);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .top-header-inner {
+      width: 100%;
+      max-width: 944px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 30px; height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(145deg, #1E1C18, #121216);
+      border: 1px solid rgba(226, 185, 120, 0.35);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      font-family: 'Literata', serif;
+      font-weight: 600;
+      font-size: 16px;
+      box-shadow: 0 4px 16px rgba(226, 185, 120, 0.12);
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      display: block;
+      margin-top: -2px;
+    }
+
+    .icon-btn {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      color: var(--text-0);
+      width: 38px; height: 38px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.2s var(--spring), background 0.2s, border-color 0.2s;
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn:hover { background: var(--bg-3); border-color: var(--border-strong); }
+    .icon-btn.accent {
+      background: var(--accent);
+      color: #0B0B0D;
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0B0B0D;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 13.5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.2s var(--spring), opacity 0.2s;
+    }
+    .btn-primary:active { transform: scale(0.96); }
+
+    .btn-ghost {
+      background: var(--bg-2);
+      color: var(--text-0);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-weight: 500;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s var(--spring);
+    }
+    .btn-ghost:active { transform: scale(0.96); }
+    .btn-ghost:hover { background: var(--bg-3); }
+
+    /* Views */
+    .view {
+      display: none;
+      padding: 16px 18px;
+      animation: fadeSlideIn 0.32s var(--spring);
+    }
+    .view.active { display: block; }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Multi-Document Bar (ReadEra style) */
+    .open-tabs-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .open-tabs-bar::-webkit-scrollbar { display: none; }
+    .open-tab-pill {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 99px;
+      background: linear-gradient(135deg, rgba(226,185,120,0.14), rgba(24,24,30,0.9));
+      border: 1px solid rgba(226,185,120,0.28);
+      font-size: 12.5px;
+      cursor: pointer;
+      max-width: 220px;
+      transition: transform 0.2s var(--spring);
+    }
+    .open-tab-pill:active { transform: scale(0.95); }
+    .open-tab-pill span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .open-tab-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* Search & Filter Bar */
+    .search-wrap {
+      position: relative;
+      margin-bottom: 14px;
+    }
+    .search-input {
+      width: 100%;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px 12px 42px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .search-input:focus {
+      border-color: rgba(226,185,120,0.45);
+      background: var(--bg-2);
+    }
+    .search-icon {
+      position: absolute;
+      left: 14px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-2);
+      pointer-events: none;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 14px;
+      scrollbar-width: none;
+    }
+    .filter-chips::-webkit-scrollbar { display: none; }
+    .chip {
+      flex-shrink: 0;
+      padding: 7px 14px;
+      border-radius: 99px;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.22s var(--spring);
+    }
+    .chip.active {
+      background: var(--text-0);
+      color: var(--bg-0);
+      border-color: var(--text-0);
+      font-weight: 600;
+    }
+
+    /* Stats Strip */
+    .stats-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+    .stat-val {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-0);
+    }
+    .stat-lbl {
+      font-size: 11px;
+      color: var(--text-2);
+      margin-top: 2px;
+    }
+
+    /* Book Grid */
+    .book-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 420px) {
+      .book-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    }
+
+    .book-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.28s var(--spring), border-color 0.25s, box-shadow 0.25s;
+    }
+    .book-card:hover {
+      border-color: rgba(226, 185, 120, 0.35);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .book-card:active { transform: scale(0.97); }
+
+    .book-cover {
+      aspect-ratio: 3 / 4.1;
+      background: linear-gradient(160deg, #1A1A22, #0E0E12);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 14px;
+    }
+    .book-cover img {
+      position: absolute;
+      inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .book-cover-fallback {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-left: 3px solid var(--accent);
+      padding-left: 10px;
+    }
+    .book-format-badge {
+      position: absolute;
+      top: 10px; left: 10px;
+      z-index: 2;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 3px 7px;
+      border-radius: 7px;
+      background: rgba(9, 9, 11, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: var(--accent);
+    }
+    .book-menu-btn {
+      position: absolute;
+      top: 8px; right: 8px;
+      z-index: 3;
+      width: 30px; height: 30px;
+      border-radius: 9px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(9,9,11,0.72);
+      backdrop-filter: blur(10px);
+      color: var(--text-0);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+    .book-info {
+      padding: 11px 12px 13px;
+    }
+    .book-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+    .book-author {
+      font-size: 11.5px;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 9px;
+    }
+    .progress-track {
+      height: 3px;
+      background: var(--bg-3);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 99px;
+      transition: width 0.4s var(--spring);
+    }
+    .book-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-2);
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 56px 24px;
+      background: var(--bg-1);
+      border: 1px dashed var(--border-strong);
+      border-radius: 22px;
+      margin-top: 12px;
+    }
+    .empty-icon {
+      width: 54px; height: 54px;
+      margin: 0 auto 14px;
+      border-radius: 16px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+    }
+    .empty-state h3 { margin: 0 0 6px; font-size: 16px; }
+    .empty-state p { margin: 0 0 18px; font-size: 13.5px; color: var(--text-2); line-height: 1.5; }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 40;
+      background: rgba(12, 12, 16, 0.86);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-top: 1px solid var(--border);
+      padding: 8px 12px calc(var(--safe-bottom) + 10px);
+      display: flex;
+      justify-content: space-around;
+    }
+    .nav-item {
+      background: none;
+      border: none;
+      color: var(--text-2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 4px 14px;
+      border-radius: 12px;
+      transition: color 0.2s, transform 0.2s var(--spring);
+    }
+    .nav-item.active { color: var(--accent); }
+    .nav-item:active { transform: scale(0.92); }
+
+    /* ================= FULLSCREEN READER ================= */
+    #readerOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--r-bg);
+      color: var(--r-text);
+      display: none;
+      flex-direction: column;
+      opacity: 0;
+      transition: opacity 0.28s var(--spring);
+    }
+    #readerOverlay.open {
+      display: flex;
+      opacity: 1;
+    }
+
+    /* Brightness Dimmer Layer */
+    #dimmerLayer {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 190;
+    }
+
+    .reader-top-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 120;
+      padding: calc(var(--safe-top) + 10px) 14px 10px;
+      background: rgba(12, 12, 15, 0.88);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transform: translateY(0);
+      transition: transform 0.3s var(--spring), opacity 0.25s;
+    }
+    .reader-top-bar.hidden {
+      transform: translateY(-110%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .reader-title-wrap {
+      flex: 1;
+      min-width: 0;
+    }
+    .reader-book-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-0);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .reader-chapter-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .reader-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .r-icon-btn {
+      width: 35px; height: 35px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text-0);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.2s var(--spring);
+    }
+    .r-icon-btn:active { transform: scale(0.9); }
+    .r-icon-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(226,185,120,0.45);
+      color: var(--accent);
+    }
+
+    /* Reader Scroll Area */
+    #readerScroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: calc(var(--safe-top) + 74px) var(--r-pad) calc(var(--safe-bottom) + 120px);
+      scroll-behavior: smooth;
+    }
+
+    #readerContent {
+      max-width: 720px;
+      margin: 0 auto;
+      font-family: var(--r-font);
+      font-size: var(--r-size);
+      line-height: var(--r-lh);
+      text-align: var(--r-align);
+      color: var(--r-text);
+      user-select: text;
+      -webkit-user-select: text;
+      word-wrap: break-word;
+    }
+
+    #readerContent h1, #readerContent h2, #readerContent h3 {
+      font-family: var(--r-font);
+      color: var(--r-text);
+      line-height: 1.3;
+      margin: 1.6em 0 0.7em;
+    }
+    #readerContent p {
+      margin: 0 0 1.05em;
+    }
+    #readerContent img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 10px;
+      display: block;
+      margin: 18px auto;
+    }
+    #readerContent blockquote {
+      border-left: 3px solid var(--accent);
+      margin: 1.2em 0;
+      padding: 4px 0 4px 16px;
+      opacity: 0.88;
+      font-style: italic;
+    }
+
+    /* Highlights inside text */
+    mark.hl {
+      border-radius: 4px;
+      padding: 1px 2px;
+      color: inherit;
+      cursor: pointer;
+    }
+    mark.hl-yellow { background: rgba(242, 201, 76, 0.26); border-bottom: 1.5px solid rgba(242, 201, 76, 0.75); }
+    mark.hl-blue { background: rgba(122, 162, 247, 0.24); border-bottom: 1.5px solid rgba(122, 162, 247, 0.75); }
+    mark.hl-green { background: rgba(111, 207, 151, 0.22); border-bottom: 1.5px solid rgba(111, 207, 151, 0.75); }
+    mark.hl-rose { background: rgba(229, 107, 111, 0.24); border-bottom: 1.5px solid rgba(229, 107, 111, 0.75); }
+    mark.hl-purple { background: rgba(187, 134, 252, 0.24); border-bottom: 1.5px solid rgba(187, 134, 252, 0.75); }
+
+    /* Bionic reading emphasis */
+    .bionic-b { font-weight: 700; opacity: 1; }
+
+    /* PDF Specific Container & Pixel-Aligned Selectable Text Layer */
+    .pdf-page-wrapper {
+      position: relative;
+      margin: 0 auto 18px;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      background: #fff;
+    }
+    .pdf-page-wrapper.pdf-dark canvas {
+      filter: invert(0.92) hue-rotate(180deg) contrast(0.95);
+    }
+    .pdf-page-wrapper canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .pdf-text-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      line-height: 1;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .pdf-text-layer span {
+      position: absolute;
+      white-space: pre;
+      color: transparent;
+      transform-origin: 0% 0%;
+      cursor: text;
+    }
+    .pdf-text-layer span::selection, #readerContent ::selection {
+      background: rgba(226, 185, 120, 0.35);
+      color: inherit;
+    }
+    .pdf-ocr-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      margin-bottom: 14px;
+      border-radius: 14px;
+      background: rgba(226, 185, 120, 0.12);
+      border: 1px solid rgba(226, 185, 120, 0.32);
+      font-family: 'Inter', sans-serif;
+      font-size: 12.5px;
+      color: var(--text-0);
+    }
+    .ocr-extracted-box {
+      background: var(--bg-1);
+      border: 1px solid rgba(226, 185, 120, 0.25);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .ocr-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 99px;
+      margin-bottom: 12px;
+    }
+
+    /* Reader Bottom Bar */
+    .reader-bottom-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      z-index: 120;
+      padding: 10px 16px calc(var(--safe-bottom) + 12px);
+      background: rgba(12, 12, 15, 0.88);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border-top: 1px solid var(--border);
+      transition: transform 0.3s var(--spring), opacity 0.25s;
+    }
+    .reader-bottom-bar.hidden {
+      transform: translateY(110%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .reader-nav-row {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .reader-slider {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .reader-pos-label {
+      font-size: 11.5px;
+      color: var(--text-2);
+      font-variant-numeric: tabular-nums;
+      min-width: 68px;
+      text-align: center;
+    }
+
+    /* ================= SELECTION ACTION BAR (MOBILE SAFE) ================= */
+    #selectionBar {
+      position: fixed;
+      left: 12px; right: 12px;
+      bottom: calc(var(--safe-bottom) + 14px);
+      max-width: 560px;
+      margin: 0 auto;
+      z-index: 160;
+      background: rgba(20, 20, 26, 0.94);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(226, 185, 120, 0.32);
+      border-radius: 20px;
+      padding: 10px 12px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+      transform: translateY(140%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.32s var(--spring), opacity 0.22s;
+    }
+    #selectionBar.visible {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .sel-preview {
+      font-size: 12px;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 8px;
+      padding: 0 4px;
+    }
+    .sel-actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .sel-btn {
+      flex: 1;
+      min-width: 64px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      color: var(--text-0);
+      border-radius: 12px;
+      padding: 8px 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    .sel-btn.ai {
+      background: var(--accent);
+      color: #0B0B0D;
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .sel-colors {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 4px 2px;
+      border-top: 1px solid var(--border);
+      margin-top: 8px;
+    }
+    .color-dot {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.2);
+      cursor: pointer;
+      transition: transform 0.18s var(--spring);
+    }
+    .color-dot:active { transform: scale(0.85); }
+
+    /* ================= BOTTOM SHEETS & DRAWERS ================= */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 170;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .bottom-sheet {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      max-width: 680px;
+      margin: 0 auto;
+      max-height: 84vh;
+      z-index: 180;
+      background: #121217;
+      border: 1px solid var(--border-strong);
+      border-bottom: none;
+      border-radius: 24px 24px 0 0;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(104%);
+      transition: transform 0.36s var(--spring);
+      padding-bottom: var(--safe-bottom);
+      box-shadow: 0 -20px 60px rgba(0,0,0,0.75);
+    }
+    .bottom-sheet.open { transform: translateY(0); }
+
+    .sheet-handle {
+      width: 40px; height: 4px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.18);
+      margin: 10px auto 6px;
+      flex-shrink: 0;
+    }
+    .sheet-header {
+      padding: 8px 18px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sheet-title {
+      font-size: 15.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sheet-body {
+      padding: 16px 18px 22px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    /* AI Lookup Card */
+    .ai-word-hero {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .ai-word-title {
+      font-family: 'Literata', serif;
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--accent);
+      line-height: 1.25;
+    }
+    .ai-meta-tag {
+      display: inline-block;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--bg-3);
+      color: var(--text-1);
+      margin-top: 4px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .ai-box {
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--text-1);
+    }
+    .ai-box-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-2);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    /* AI Assistant Chat */
+    .ai-quick-prompts {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 12px;
+      scrollbar-width: none;
+    }
+    .ai-chat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+      min-height: 160px;
+    }
+    .chat-msg {
+      padding: 11px 14px;
+      border-radius: 15px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      max-width: 92%;
+      white-space: pre-wrap;
+    }
+    .chat-msg.user {
+      align-self: flex-end;
+      background: var(--accent-soft);
+      border: 1px solid rgba(226,185,120,0.3);
+      color: var(--text-0);
+    }
+    .chat-msg.ai {
+      align-self: flex-start;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      color: var(--text-1);
+    }
+    .ai-input-row {
+      display: flex;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .ai-input-row input {
+      flex: 1;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    /* Settings & Lists */
+    .card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .form-label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-2);
+      margin-bottom: 6px;
+    }
+    .form-input {
+      width: 100%;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 13.5px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .form-input:focus { border-color: rgba(226,185,120,0.5); }
+
+    /* Vocab & Notes Items */
+    .vocab-item, .note-item {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .vocab-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .vocab-word {
+      font-family: 'Literata', serif;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .lang-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--bg-3);
+      color: var(--text-1);
+    }
+    .vocab-meaning {
+      font-size: 13.5px;
+      color: var(--text-0);
+      line-height: 1.5;
+      margin-bottom: 8px;
+    }
+    .vocab-context {
+      font-size: 12.5px;
+      color: var(--text-2);
+      font-style: italic;
+      border-left: 2px solid var(--border-strong);
+      padding-left: 10px;
+      line-height: 1.5;
+    }
+
+    /* Flashcard 3D Flip */
+    .flashcard-stage {
+      perspective: 1000px;
+      height: 260px;
+      margin: 10px 0 18px;
+      cursor: pointer;
+    }
+    .flashcard-inner {
+      position: relative;
+      width: 100%; height: 100%;
+      transition: transform 0.55s var(--spring);
+      transform-style: preserve-3d;
+    }
+    .flashcard-inner.flipped { transform: rotateY(180deg); }
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      background: linear-gradient(155deg, #17171D, #101014);
+      border: 1px solid rgba(226, 185, 120, 0.28);
+      border-radius: 22px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .flashcard-back { transform: rotateY(180deg); }
+
+    /* Appearance Controls */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .theme-btn {
+      padding: 12px 6px;
+      border-radius: 13px;
+      border: 1.5px solid var(--border);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .theme-btn.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+    }
+    .control-row:last-child { border-bottom: none; }
+
+    /* TTS Mini Bar */
+    #ttsBar {
+      position: fixed;
+      top: calc(var(--safe-top) + 64px);
+      left: 14px; right: 14px;
+      max-width: 440px;
+      margin: 0 auto;
+      z-index: 150;
+      background: rgba(18, 18, 24, 0.94);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(226, 185, 120, 0.3);
+      border-radius: 16px;
+      padding: 9px 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.6);
+    }
+    #ttsBar.active { display: flex; }
+
+    /* Loader & Toast */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(226,185,120,0.22);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #toastBox {
+      position: fixed;
+      top: calc(var(--safe-top) + 18px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      z-index: 300;
+      background: #1C1C24;
+      color: var(--text-0);
+      border: 1px solid rgba(226, 185, 120, 0.35);
+      padding: 10px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s var(--spring);
+      max-width: 90vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #toastBox.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* TOC Items */
+    .toc-item {
+      padding: 11px 12px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .toc-item.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="dimmerLayer"></div>
+  <div id="toastBox"></div>
+
+  <!-- ================= MAIN APP SHELL ================= -->
+  <header class="top-header" id="mainHeader">
+    <div class="top-header-inner">
+      <div class="brand">
+        <div class="brand-mark">N</div>
+        <div>
+          <span class="brand-title">Nocturne</span>
+          <span class="brand-sub">AI Reading Studio</span>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="file" id="fileInput" accept=".epub,.pdf,.txt,.md,.docx" multiple hidden />
+        <button class="btn-primary" onclick="document.getElementById('fileInput').click()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          Kitap Ekle
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="appShell">
+    <!-- VIEW 1: LIBRARY -->
+    <section id="view-library" class="view active">
+      <div id="openTabsBar" class="open-tabs-bar" style="display:none;"></div>
+
+      <div class="stats-strip">
+        <div class="stat-card">
+          <div class="stat-val" id="statBooks">0</div>
+          <div class="stat-lbl">Kütüphane</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statVocab">0</div>
+          <div class="stat-lbl">Kelime Havuzu</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-val" id="statMinutes">0 dk</div>
+          <div class="stat-lbl">Toplam Okuma</div>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="librarySearch" class="search-input" placeholder="Kitap veya yazar ara..." oninput="App.renderLibrary()" />
+      </div>
+
+      <div class="filter-chips" id="libraryFilters">
+        <button class="chip active" data-filter="all" onclick="App.setLibFilter('all', this)">Tümü</button>
+        <button class="chip" data-filter="reading" onclick="App.setLibFilter('reading', this)">Okunuyor</button>
+        <button class="chip" data-filter="toread" onclick="App.setLibFilter('toread', this)">Okunacak</button>
+        <button class="chip" data-filter="finished" onclick="App.setLibFilter('finished', this)">Bitti</button>
+        <button class="chip" data-filter="favorite" onclick="App.setLibFilter('favorite', this)">Favoriler</button>
+      </div>
+
+      <div id="bookGrid" class="book-grid"></div>
+      <div id="libraryEmpty" class="empty-state" style="display:none;">
+        <div class="empty-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        </div>
+        <h3>Kütüphanen Henüz Boş</h3>
+        <p>EPUB, PDF, DOCX veya TXT dosyalarını ekle.<br/>Tüm kitaplar cihazında çevrimdışı saklanır ve her satırda yapay zeka desteği hazır olur.</p>
+        <button class="btn-primary" onclick="document.getElementById('fileInput').click()">İlk Kitabını Ekle</button>
+      </div>
+    </section>
+
+    <!-- VIEW 2: VOCABULARY POOL -->
+    <section id="view-vocab" class="view">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:8px; flex-wrap:wrap;">
+        <h2 style="margin:0; font-size:19px;">Kelime Havuzu</h2>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-ghost" onclick="Vocab.openFlashcards()">Kart Tekrarı</button>
+          <button class="btn-ghost" onclick="Vocab.exportMarkdown()">30'lu Dışa Aktar</button>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="vocabSearch" class="search-input" placeholder="Kelime, anlam veya kitap ara..." oninput="Vocab.render()" />
+      </div>
+
+      <div class="filter-chips">
+        <button class="chip active" onclick="Vocab.setFilter('all', this)">Tümü</button>
+        <button class="chip" onclick="Vocab.setFilter('EN', this)">İngilizce (EN)</button>
+        <button class="chip" onclick="Vocab.setFilter('TR', this)">Türkçe / Kavram</button>
+      </div>
+
+      <div id="vocabList"></div>
+    </section>
+
+    <!-- VIEW 3: HIGHLIGHTS & NOTES HUB -->
+    <section id="view-notes" class="view">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2 style="margin:0; font-size:19px;">Alıntılar & Notlar</h2>
+        <button class="btn-ghost" onclick="Notes.exportMarkdown()">Markdown İndir</button>
+      </div>
+
+      <div class="filter-chips">
+        <button class="chip active" onclick="Notes.setFilter('all', this)">Tümü</button>
+        <button class="chip" onclick="Notes.setFilter('yellow', this)">Sarı · Fikir</button>
+        <button class="chip" onclick="Notes.setFilter('blue', this)">Mavi · Kelime</button>
+        <button class="chip" onclick="Notes.setFilter('green', this)">Yeşil · Alıntı</button>
+        <button class="chip" onclick="Notes.setFilter('rose', this)">Kırmızı · Önemli</button>
+        <button class="chip" onclick="Notes.setFilter('purple', this)">Mor · Not</button>
+      </div>
+
+      <div id="notesList"></div>
+    </section>
+
+    <!-- VIEW 4: SETTINGS -->
+    <section id="view-settings" class="view">
+      <h2 style="margin:0 0 14px; font-size:19px;">Ayarlar & Yapay Zeka</h2>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Gemini API Bağlantısı</span>
+          <span id="apiStatusBadge" class="lang-pill">Yapılandırılmadı</span>
+        </div>
+        <label class="form-label">API Anahtarı (AQ... veya AIza... otomatik algılanır)</label>
+        <input type="password" id="apiKeyInput" class="form-input" placeholder="AQ.ab... veya AIza..." autocomplete="off" />
+
+        <label class="form-label">Tercih Edilen Model (Yoğunlukta otomatik yedek modele geçer)</label>
+        <select id="aiModelSelect" class="form-input">
+          <option value="gemini-2.5-flash">Gemini 2.5 Flash (En Hızlı & Dengeli)</option>
+          <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Ultra Hızlı)</option>
+          <option value="gemini-2.5-pro">Gemini 2.5 Pro (Derin Analiz)</option>
+          <option value="gemini-2.0-flash">Gemini 2.0 Flash (Klasik Yedek)</option>
+        </select>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="Settings.saveAI()">Kaydet</button>
+          <button class="btn-ghost" onclick="Settings.testAI()">Bağlantıyı Test Et</button>
+        </div>
+        <div id="apiTestOutput" style="margin-top:10px; font-size:12.5px; color:var(--text-2); line-height:1.5;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Ücretsiz Yedekleme & Cihazlar Arası Aktarım</div>
+        <p style="font-size:13px; color:var(--text-2); margin:0 0 12px; line-height:1.5;">
+          Tüm okuma ilerlemeni, vurgularını, notlarını ve kelime havuzunu tek bir JSON dosyası olarak dışa aktarabilir, telefon ve bilgisayar arasında ücretsiz eşitleyebilirsin.
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn-ghost" onclick="Backup.exportAll()">Yedeği İndir (.json)</button>
+          <input type="file" id="backupInput" accept=".json" hidden onchange="Backup.importAll(event)" />
+          <button class="btn-ghost" onclick="document.getElementById('backupInput').click()">Yedek Yükle</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Önbellek & Depolama</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <span style="font-size:13px; color:var(--text-2);">Yapay zeka yanıt önbelleğini temizle</span>
+          <button class="btn-ghost" onclick="Settings.clearAICache()">Temizle</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav" id="mainNav">
+    <button class="nav-item active" data-view="library" onclick="App.switchView('library', this)">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      Kütüphane
+    </button>
+    <button class="nav-item" data-view="vocab" onclick="App.switchView('vocab', this)">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></svg>
+      Kelimeler
+    </button>
+    <button class="nav-item" data-view="notes" onclick="App.switchView('notes', this)">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      Notlar
+    </button>
+    <button class="nav-item" data-view="settings" onclick="App.switchView('settings', this)">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+      Ayarlar
+    </button>
+  </nav>
+
+  <!-- ================= FULLSCREEN READER OVERLAY ================= -->
+  <div id="readerOverlay">
+    <div class="reader-top-bar" id="readerTopBar">
+      <button class="r-icon-btn" onclick="Reader.close()" title="Kütüphaneye Dön">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <div class="reader-title-wrap">
+        <div class="reader-book-title" id="readerBookTitle">Kitap Adı</div>
+        <div class="reader-chapter-sub" id="readerChapterSub">Bölüm 1</div>
+      </div>
+      <div class="reader-actions">
+        <button class="r-icon-btn" id="btnPdfOcr" style="display:none;" onclick="Reader.runPdfOCR()" title="Sayfayı Yapay Zeka ile Seçilebilir Yap (OCR)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10M9 8h6M9 16h6"/></svg>
+        </button>
+        <button class="r-icon-btn" onclick="Reader.openTOC()" title="İçindekiler">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        </button>
+        <button class="r-icon-btn" id="btnTTS" onclick="TTS.toggle()" title="Sesli Okuma">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <button class="r-icon-btn active" onclick="AIAssistant.open()" title="Spoiler'sız AI Asistan">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+        </button>
+        <button class="r-icon-btn" onclick="Reader.openAppearance()" title="Görünüm & Tipografi">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- TTS Mini Bar -->
+    <div id="ttsBar">
+      <button class="r-icon-btn active" id="ttsPlayPauseBtn" onclick="TTS.playPause()">❚❚</button>
+      <div style="flex:1; min-width:0;">
+        <div style="font-size:12px; font-weight:600; color:var(--text-0);">Sesli Okuma Aktif</div>
+        <div style="font-size:11px; color:var(--text-2);" id="ttsStatusText">Okunuyor...</div>
+      </div>
+      <select id="ttsLang" onchange="TTS.restart()" style="background:var(--bg-2); border:1px solid var(--border); border-radius:8px; padding:4px 6px; font-size:11.5px;">
+        <option value="tr-TR">TR</option>
+        <option value="en-US">EN</option>
+      </select>
+      <select id="ttsRate" onchange="TTS.restart()" style="background:var(--bg-2); border:1px solid var(--border); border-radius:8px; padding:4px 6px; font-size:11.5px;">
+        <option value="0.85">0.85x</option>
+        <option value="1" selected>1.0x</option>
+        <option value="1.25">1.25x</option>
+        <option value="1.5">1.5x</option>
+      </select>
+      <button class="r-icon-btn" onclick="TTS.stop()">✕</button>
+    </div>
+
+    <div id="readerScroll">
+      <div id="readerContent"></div>
+    </div>
+
+    <div class="reader-bottom-bar" id="readerBottomBar">
+      <div class="reader-nav-row">
+        <button class="r-icon-btn" onclick="Reader.prevUnit()" title="Önceki">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <input type="range" id="readerSlider" class="reader-slider" min="0" max="100" value="0" onchange="Reader.seekUnit(this.value)" />
+        <span class="reader-pos-label" id="readerPosLabel">1 / 1</span>
+        <button class="r-icon-btn" onclick="Reader.nextUnit()" title="Sonraki">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FLOATING SELECTION BAR ================= -->
+  <div id="selectionBar">
+    <div class="sel-preview" id="selPreviewText">Seçili metin</div>
+    <div class="sel-actions-row">
+      <button class="sel-btn ai" onclick="SelectionMgr.askAI()">✦ AI Anlam / Çevir</button>
+      <button class="sel-btn" onclick="SelectionMgr.quickSaveVocab()">+ Havuza Ekle</button>
+      <button class="sel-btn" onclick="SelectionMgr.openNoteModal()">Not</button>
+      <button class="sel-btn" onclick="SelectionMgr.speakSelection()">Dinle</button>
+    </div>
+    <div class="sel-colors">
+      <span style="font-size:11px; color:var(--text-2); margin-right:4px;">Vurgula:</span>
+      <button class="color-dot" style="background:#F2C94C;" onclick="SelectionMgr.highlight('yellow')" title="Sarı - Fikir"></button>
+      <button class="color-dot" style="background:#7AA2F7;" onclick="SelectionMgr.highlight('blue')" title="Mavi - Kelime"></button>
+      <button class="color-dot" style="background:#6FCF97;" onclick="SelectionMgr.highlight('green')" title="Yeşil - Alıntı"></button>
+      <button class="color-dot" style="background:#E56B6F;" onclick="SelectionMgr.highlight('rose')" title="Kırmızı - Önemli"></button>
+      <button class="color-dot" style="background:#BB86FC;" onclick="SelectionMgr.highlight('purple')" title="Mor - Not"></button>
+      <button style="margin-left:auto; background:none; border:none; color:var(--text-2); font-size:12px; cursor:pointer;" onclick="SelectionMgr.hide()">Kapat</button>
+    </div>
+  </div>
+
+  <!-- ================= SHEETS BACKDROP ================= -->
+  <div class="sheet-backdrop" id="sheetBackdrop" onclick="Sheets.closeAll()"></div>
+
+  <!-- SHEET 1: AI CONTEXT LOOKUP -->
+  <div class="bottom-sheet" id="sheet-ai-lookup">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title" style="color:var(--accent);">✦ Bağlam İçi AI Açıklama</span>
+      <button class="r-icon-btn" onclick="Sheets.closeAll()">✕</button>
+    </div>
+    <div class="sheet-body" id="aiLookupBody"></div>
+  </div>
+
+  <!-- SHEET 2: SPOILER-FREE AI ASSISTANT -->
+  <div class="bottom-sheet" id="sheet-ai-assistant" style="height:80vh;">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div>
+        <div class="sheet-title" style="color:var(--accent);">✦ Okuma Asistanı</div>
+        <div style="font-size:11px; color:var(--text-2);" id="aiScopeInfo">Spoiler koruması aktif</div>
+      </div>
+      <button class="r-icon-btn" onclick="Sheets.closeAll()">✕</button>
+    </div>
+    <div class="sheet-body" style="display:flex; flex-direction:column;">
+      <div class="ai-quick-prompts">
+        <button class="chip" onclick="AIAssistant.sendQuick('Şu ana kadar okuduğum kısmın spoiler vermeden akıcı ve net bir özetini çıkar.')">Buraya kadar ne oldu?</button>
+        <button class="chip" onclick="AIAssistant.sendQuick('Bu bölümdeki ana fikirleri, felsefi veya kavramsal göndermeleri maddeler halinde derinlemesine açıkla.')">Ana fikirler & alt metin</button>
+        <button class="chip" onclick="AIAssistant.sendQuick('Şu ana kadar okuduğum kısımda geçen önemli karakterleri veya terimleri kısa kısa hatırlat.')">Karakterler / Terimler</button>
+        <button class="chip" onclick="AIAssistant.sendQuick('Bu sayfadaki karmaşık kısımları günlük, anlaşılır bir dille sadeleştir.')">Bölümü sadeleştir</button>
+      </div>
+      <div class="ai-chat-list" id="aiChatList" style="flex:1; overflow-y:auto;"></div>
+      <div class="ai-input-row">
+        <input type="text" id="aiChatInput" placeholder="Kitapla ilgili spoiler'sız bir şey sor..." onkeydown="if(event.key==='Enter') AIAssistant.send()" />
+        <button class="btn-primary" onclick="AIAssistant.send()">Gönder</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET 3: APPEARANCE & TYPOGRAPHY -->
+  <div class="bottom-sheet" id="sheet-appearance">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Görünüm & Tipografi</span>
+      <button class="r-icon-btn" onclick="Sheets.closeAll()">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="theme-grid">
+        <button class="theme-btn" data-theme="obsidian" style="background:#09090B; color:#E4E4E7;" onclick="Reader.setTheme('obsidian')">AMOLED</button>
+        <button class="theme-btn" data-theme="anthracite" style="background:#16171D; color:#DCDCE4;" onclick="Reader.setTheme('anthracite')">Antrasit</button>
+        <button class="theme-btn" data-theme="sepia" style="background:#1C1814; color:#DFD3C3;" onclick="Reader.setTheme('sepia')">Koyu Sepya</button>
+        <button class="theme-btn" data-theme="eink" style="background:#F2EFE9; color:#18181B;" onclick="Reader.setTheme('eink')">E-Ink Mat</button>
+      </div>
+
+      <div class="control-row">
+        <span>Yazı Tipi</span>
+        <select id="ctrlFont" onchange="Reader.updateTypo()" style="background:var(--bg-2); border:1px solid var(--border); border-radius:10px; padding:6px 10px;">
+          <option value="'Literata', Georgia, serif">Literata (Kitap)</option>
+          <option value="'Lora', Georgia, serif">Lora (Klasik)</option>
+          <option value="'Inter', sans-serif">Inter (Modern)</option>
+          <option value="'JetBrains Mono', monospace">JetBrains Mono</option>
+        </select>
+      </div>
+
+      <div class="control-row">
+        <span>Yazı Boyutu (<span id="valFontSize">18</span>px)</span>
+        <div style="display:flex; gap:8px;">
+          <button class="r-icon-btn" onclick="Reader.stepFontSize(-1)">A-</button>
+          <button class="r-icon-btn" onclick="Reader.stepFontSize(1)">A+</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <span>Satır Aralığı</span>
+        <input type="range" id="ctrlLineHeight" min="1.35" max="2.2" step="0.05" value="1.78" oninput="Reader.updateTypo()" style="width:140px; accent-color:var(--accent);" />
+      </div>
+
+      <div class="control-row">
+        <span>Gece Karartması (Dimmer)</span>
+        <input type="range" id="ctrlDimmer" min="0" max="0.65" step="0.05" value="0" oninput="Reader.setDimmer(this.value)" style="width:140px; accent-color:var(--accent);" />
+      </div>
+
+      <div class="control-row">
+        <span>Bionic Reading (Odak Vurgusu)</span>
+        <input type="checkbox" id="ctrlBionic" onchange="Reader.toggleBionic(this.checked)" style="width:18px; height:18px; accent-color:var(--accent);" />
+      </div>
+
+      <div class="control-row" id="pdfControlsRow" style="display:none;">
+        <span>PDF Görünüm Modu</span>
+        <div style="display:flex; gap:6px;">
+          <button class="btn-ghost" id="btnPdfDark" onclick="Reader.togglePdfDark()">Koyu PDF</button>
+          <button class="btn-ghost" id="btnPdfReflow" onclick="Reader.togglePdfReflow()">Metin Akışı</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET 4: TOC & BOOK HIGHLIGHTS -->
+  <div class="bottom-sheet" id="sheet-toc">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">İçindekiler</span>
+      <button class="r-icon-btn" onclick="Sheets.closeAll()">✕</button>
+    </div>
+    <div class="sheet-body" id="tocBody"></div>
+  </div>
+
+  <!-- SHEET 5: BOOK CONTEXT MENU -->
+  <div class="bottom-sheet" id="sheet-book-menu">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title" id="bookMenuTitle">Kitap İşlemleri</span>
+      <button class="r-icon-btn" onclick="Sheets.closeAll()">✕</button>
+    </div>
+    <div class="sheet-body" id="bookMenuBody"></div>
+  </div>
+
+  <!-- SHEET 6: ADD NOTE MODAL -->
+  <div class="bottom-sheet" id="sheet-note-modal">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Alıntıya Not Ekle</span>
+      <button class="r-icon-btn" onclick="Sheets.closeAll()">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="vocab-context" id="noteQuotePreview" style="margin-bottom:14px;"></div>
+      <textarea id="noteTextInput" class="form-input" rows="4" placeholder="Düşünceni veya çıkarımını yaz..."></textarea>
+      <button class="btn-primary" style="width:100%; justify-content:center;" onclick="SelectionMgr.saveNote()">Notu Kaydet</button>
+    </div>
+  </div>
+
+  <!-- SHEET 7: FLASHCARD REVIEW -->
+  <div class="bottom-sheet" id="sheet-flashcards">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Kelime Tekrarı (<span id="fcCounter">0/0</span>)</span>
+      <button class="r-icon-btn" onclick="Sheets.closeAll()">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="flashcard-stage" onclick="Vocab.flipCard()">
+        <div class="flashcard-inner" id="fcInner">
+          <div class="flashcard-face">
+            <span class="lang-pill" id="fcLang" style="margin-bottom:14px;">EN</span>
+            <div style="font-family:'Literata',serif; font-size:26px; font-weight:600; color:var(--accent);" id="fcFront">Kelime</div>
+            <div style="font-size:12px; color:var(--text-2); margin-top:14px;">Cevabı görmek için dokun</div>
+          </div>
+          <div class="flashcard-face flashcard-back">
+            <div style="font-size:16px; font-weight:600; margin-bottom:12px; line-height:1.5;" id="fcMeaning">Anlam</div>
+            <div style="font-size:12.5px; color:var(--text-2); font-style:italic; line-height:1.5;" id="fcContext">Bağlam</div>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn-ghost" style="flex:1; justify-content:center;" onclick="Vocab.speakCurrentCard()">Seslendir</button>
+        <button class="btn-primary" style="flex:1; justify-content:center;" onclick="Vocab.nextCard()">Sonraki Kart →</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Configure PDF.js Worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // ================= UTILITIES =================
+    const $ = (id) => document.getElementById(id);
+    const esc = (str = '') => String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+    let toastTimer;
+    function toast(msg) {
+      const box = $('toastBox');
+      box.textContent = msg;
+      box.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.remove('show'), 2800);
+    }
+
+    function resolveZipPath(baseFile, relPath) {
+      const cleanRel = relPath.split('#')[0].split('?')[0];
+      const baseParts = baseFile.split('/').slice(0, -1);
+      for (const part of cleanRel.split('/')) {
+        if (!part || part === '.') continue;
+        if (part === '..') baseParts.pop();
+        else baseParts.push(part);
+      }
+      return baseParts.join('/');
+    }
+
+    // ================= INDEXEDDB LAYER =================
+    const DB = {
+      db: null,
+      open() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open('NocturneDB', 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('books_meta')) db.createObjectStore('books_meta', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('books_files')) db.createObjectStore('books_files', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('highlights')) db.createObjectStore('highlights', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('vocab')) db.createObjectStore('vocab', { keyPath: 'id' });
+            if (!db.objectStoreNames.contains('ai_cache')) db.createObjectStore('ai_cache', { keyPath: 'key' });
+          };
+          req.onsuccess = () => { this.db = req.result; resolve(this.db); };
+          req.onerror = () => reject(req.error);
+        });
+      },
+      tx(store, mode = 'readonly') {
+        return this.db.transaction(store, mode).objectStore(store);
+      },
+      getAll(store) {
+        return new Promise((res, rej) => {
+          const r = this.tx(store).getAll();
+          r.onsuccess = () => res(r.result || []);
+          r.onerror = () => rej(r.error);
+        });
+      },
+      get(store, key) {
+        return new Promise((res, rej) => {
+          const r = this.tx(store).get(key);
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+      },
+      put(store, val) {
+        return new Promise((res, rej) => {
+          const r = this.tx(store, 'readwrite').put(val);
+          r.onsuccess = () => res(r.result);
+          r.onerror = () => rej(r.error);
+        });
+      },
+      del(store, key) {
+        return new Promise((res, rej) => {
+          const r = this.tx(store, 'readwrite').delete(key);
+          r.onsuccess = () => res();
+          r.onerror = () => rej(r.error);
+        });
+      },
+      clear(store) {
+        return new Promise((res, rej) => {
+          const r = this.tx(store, 'readwrite').clear();
+          r.onsuccess = () => res();
+          r.onerror = () => rej(r.error);
+        });
+      }
+    };
+
+    // ================= SHEETS MANAGER =================
+    const Sheets = {
+      open(id) {
+        this.closeAll(false);
+        $('sheetBackdrop').classList.add('open');
+        $(id).classList.add('open');
+      },
+      closeAll(hideBackdrop = true) {
+        document.querySelectorAll('.bottom-sheet.open').forEach(el => el.classList.remove('open'));
+        if (hideBackdrop) $('sheetBackdrop').classList.remove('open');
+      }
+    };
+
+    // ================= GEMINI AI ENGINE (AQ. & AIza SUPPORT) =================
+    const AI = {
+      getKey() { return (localStorage.getItem('nocturne_api_key') || '').trim(); },
+      getModel() { return localStorage.getItem('nocturne_ai_model') || 'gemini-2.5-flash'; },
+
+      buildEndpoints(apiKey, model) {
+        const encKey = encodeURIComponent(apiKey);
+        const vertex = `https://aiplatform.googleapis.com/v1/publishers/google/models/${model}:generateContent?key=${encKey}`;
+        const studio = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encKey}`;
+        // AQ. anahtarlar önce Vertex AI Express ucunu dener, gerekirse Studio ucuna düşer
+        return apiKey.startsWith('AQ.') ? [vertex, studio] : [studio, vertex];
+      },
+
+      async generate(parts, systemInstruction = '', expectJson = false) {
+        const apiKey = this.getKey();
+        if (!apiKey) {
+          throw new Error('API anahtarı girilmemiş. Lütfen Ayarlar sekmesinden Gemini API anahtarını kaydet.');
+        }
+
+        const preferred = this.getModel();
+        const models = [...new Set([preferred, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'])];
+
+        const payload = {
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            temperature: expectJson ? 0.2 : 0.55,
+            ...(expectJson ? { responseMimeType: 'application/json' } : {})
+          }
+        };
+        if (systemInstruction) {
+          payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+        }
+
+        let lastError = 'Bilinmeyen ağ hatası.';
+
+        for (const model of models) {
+          const endpoints = this.buildEndpoints(apiKey, model);
+          for (const url of endpoints) {
+            try {
+              const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+
+              const data = await res.json().catch(() => ({}));
+              if (res.ok) {
+                const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+                if (!text) throw new Error('Model boş yanıt döndürdü.');
+                return { text, model };
+              }
+
+              const errMsg = data?.error?.message || `HTTP ${res.status}`;
+              lastError = `[${model}] ${errMsg}`;
+
+              // 503 / 429 / 404 ise sonraki uç nokta veya yedek modele geç
+              if ([400, 401, 403, 404, 429, 500, 503].includes(res.status)) {
+                continue;
+              }
+            } catch (e) {
+              lastError = e.message || String(e);
+            }
+          }
+        }
+        throw new Error(`Yapay zeka yanıt veremedi: ${lastError}`);
+      },
+
+      async lookupInContext(selectedText, contextParagraph, bookTitle) {
+        const cacheKey = `lookup::${selectedText.toLowerCase().slice(0, 120)}::${contextParagraph.slice(0, 80)}`;
+        const cached = await DB.get('ai_cache', cacheKey);
+        if (cached) return cached.value;
+
+        const prompt = `Kitap: "${bookTitle}"
+Seçilen ifade: "${selectedText}"
+İçinde geçtiği bağlam: "${contextParagraph.slice(0, 900)}"
+
+Görev: Seçilen ifade İngilizce (veya yabancı dil) ise Türkçe tam bağlamsal anlamını, okunuşunu (IPA), nüansını ve 2-3 yakın anlamlısını ver. Seçilen ifade Türkçe bir kelime, eski sözcük, felsefi terim veya karmaşık bir cümle ise, düz sözlük tanımının ötesinde yazarın bu cümlede ne kastettiğini sade ve net Türkçe ile açıkla.
+
+Sadece şu JSON formatında yanıt ver:
+{
+  "lang": "EN" veya "TR",
+  "phonetic": "İngilizce ise IPA okunuşu, Türkçe ise boş string",
+  "shortMeaning": "Tek satırlık vurucu ve net anlam/çeviri",
+  "contextExplanation": "Bu cümledeki tam kullanımı, nüansı veya yazarın kastettiği anlam (2-4 akıcı cümle)",
+  "synonyms": ["eş anlamlı 1", "eş anlamlı 2"]
+}`;
+
+        const res = await this.generate([{ text: prompt }], 'Sen seçkin bir edebiyat, dilbilim ve çeviri asistanısın. Kısa, keskin ve yüksek kaliteli yanıt verirsin.', true);
+        let parsed;
+        try {
+          const cleanJson = res.text.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+          parsed = JSON.parse(cleanJson);
+        } catch {
+          parsed = {
+            lang: /[a-zA-Z]/.test(selectedText) && !/[ğüşöçıİĞÜŞÖÇ]/.test(selectedText) ? 'EN' : 'TR',
+            phonetic: '',
+            shortMeaning: selectedText,
+            contextExplanation: res.text,
+            synonyms: []
+          };
+        }
+
+        await DB.put('ai_cache', { key: cacheKey, value: parsed, ts: Date.now() });
+        return parsed;
+      },
+
+      async ocrPageImage(base64Jpeg) {
+        const prompt = 'Bu kitap sayfasındaki tüm metni eksiksiz, doğru imla ile ve paragraf düzenini koruyarak çıkar. Sayfa numarası veya gereksiz kenar kalıntılarını alma. Sadece saf metni döndür, ekstra yorum ekleme.';
+        const res = await this.generate([
+          { text: prompt },
+          { inlineData: { mimeType: 'image/jpeg', data: base64Jpeg } }
+        ]);
+        return res.text.trim();
+      }
+    };
+
+    // ================= FORMAT PARSERS =================
+    const Parsers = {
+      async importFile(file) {
+        const ext = file.name.split('.').pop().toLowerCase();
+        const arrayBuffer = await file.arrayBuffer();
+        const id = uid();
+
+        let title = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+        let author = 'Bilinmeyen Yazar';
+        let cover = null;
+        let totalUnits = 1;
+
+        if (ext === 'epub') {
+          const info = await this.inspectEpub(arrayBuffer);
+          title = info.title || title;
+          author = info.author || author;
+          cover = info.cover || null;
+          totalUnits = info.chapterCount || 1;
+        } else if (ext === 'pdf') {
+          const info = await this.inspectPdf(arrayBuffer);
+          totalUnits = info.numPages || 1;
+          cover = info.cover || null;
+        } else if (ext === 'txt' || ext === 'md') {
+          const text = new TextDecoder('utf-8').decode(arrayBuffer);
+          totalUnits = Math.max(1, Math.ceil(text.length / 9000));
+        } else if (ext === 'docx') {
+          totalUnits = 1;
+        } else {
+          throw new Error(`Desteklenmeyen format: .${ext}`);
+        }
+
+        const meta = {
+          id,
+          title,
+          author,
+          format: ext.toUpperCase(),
+          cover,
+          totalUnits,
+          currentUnit: 0,
+          progress: 0,
+          status: 'toread',
+          favorite: false,
+          addedAt: Date.now(),
+          lastOpened: 0,
+          readMinutes: 0
+        };
+
+        await DB.put('books_files', { id, data: arrayBuffer });
+        await DB.put('books_meta', meta);
+        return meta;
+      },
+
+      async inspectEpub(buffer) {
+        const zip = await JSZip.loadAsync(buffer);
+        const containerXml = await zip.file('META-INF/container.xml')?.async('string');
+        if (!containerXml) throw new Error('Geçersiz EPUB dosyası (container.xml yok).');
+
+        const parser = new DOMParser();
+        const containerDoc = parser.parseFromString(containerXml, 'application/xml');
+        const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path');
+        const opfXml = await zip.file(opfPath)?.async('string');
+        const opfDoc = parser.parseFromString(opfXml, 'application/xml');
+
+        const title = opfDoc.querySelector('title')?.textContent?.trim();
+        const author = opfDoc.querySelector('creator')?.textContent?.trim();
+        const spineItems = opfDoc.querySelectorAll('spine itemref');
+
+        let cover = null;
+        try {
+          const manifestItems = Array.from(opfDoc.querySelectorAll('manifest item'));
+          const coverMetaId = opfDoc.querySelector('meta[name="cover"]')?.getAttribute('content');
+          let coverItem = manifestItems.find(i => i.getAttribute('properties')?.includes('cover-image'))
+            || manifestItems.find(i => coverMetaId && i.getAttribute('id') === coverMetaId)
+            || manifestItems.find(i => /cover/i.test(i.getAttribute('href') || '') && /image/i.test(i.getAttribute('media-type') || ''));
+
+          if (coverItem) {
+            const cPath = resolveZipPath(opfPath, coverItem.getAttribute('href'));
+            const cFile = zip.file(cPath);
+            if (cFile) {
+              const b64 = await cFile.async('base64');
+              const mime = coverItem.getAttribute('media-type') || 'image/jpeg';
+              cover = `data:${mime};base64,${b64}`;
+            }
+          }
+        } catch {}
+
+        return { title, author, cover, chapterCount: spineItems.length };
+      },
+
+      async loadEpubFull(buffer) {
+        const zip = await JSZip.loadAsync(buffer);
+        const parser = new DOMParser();
+        const containerXml = await zip.file('META-INF/container.xml').async('string');
+        const opfPath = parser.parseFromString(containerXml, 'application/xml').querySelector('rootfile').getAttribute('full-path');
+        const opfXml = await zip.file(opfPath).async('string');
+        const opfDoc = parser.parseFromString(opfXml, 'application/xml');
+
+        const manifestMap = {};
+        opfDoc.querySelectorAll('manifest item').forEach(item => {
+          manifestMap[item.getAttribute('id')] = {
+            href: item.getAttribute('href'),
+            type: item.getAttribute('media-type') || ''
+          };
+        });
+
+        // Try reading TOC titles
+        const titleMap = {};
+        const ncxItem = Object.values(manifestMap).find(m => m.type.includes('ncx') || m.href.endsWith('.ncx'));
+        if (ncxItem) {
+          const ncxStr = await zip.file(resolveZipPath(opfPath, ncxItem.href))?.async('string');
+          if (ncxStr) {
+            const ncxDoc = parser.parseFromString(ncxStr, 'application/xml');
+            ncxDoc.querySelectorAll('navPoint').forEach(np => {
+              const lbl = np.querySelector('navLabel text')?.textContent?.trim();
+              const src = np.querySelector('content')?.getAttribute('src')?.split('#')[0];
+              if (lbl && src) titleMap[src.split('/').pop()] = lbl;
+            });
+          }
+        }
+
+        const chapters = [];
+        const spineRefs = Array.from(opfDoc.querySelectorAll('spine itemref'));
+        for (let i = 0; i < spineRefs.length; i++) {
+          const item = manifestMap[spineRefs[i].getAttribute('idref')];
+          if (!item) continue;
+          const fullPath = resolveZipPath(opfPath, item.href);
+          const fileName = fullPath.split('/').pop();
+          chapters.push({
+            index: chapters.length,
+            path: fullPath,
+            title: titleMap[fileName] || `Bölüm ${chapters.length + 1}`
+          });
+        }
+
+        return { zip, chapters, blobUrls: [] };
+      },
+
+      async renderEpubChapter(epubData, chapterIndex) {
+        const ch = epubData.chapters[chapterIndex];
+        const rawHtml = await epubData.zip.file(ch.path)?.async('string') || '<p>Bölüm içeriği boş.</p>';
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(rawHtml, 'text/html');
+
+        // Clean scripts and conflicting styles
+        doc.querySelectorAll('script, style, link[rel="stylesheet"]').forEach(el => el.remove());
+
+        // Resolve inline images
+        const imgs = Array.from(doc.querySelectorAll('img, image'));
+        for (const img of imgs) {
+          const srcAttr = img.getAttribute('src') || img.getAttribute('xlink:href') || img.getAttribute('href');
+          if (!srcAttr || srcAttr.startsWith('http') || srcAttr.startsWith('data:')) continue;
+          const imgPath = resolveZipPath(ch.path, srcAttr);
+          const imgFile = epubData.zip.file(imgPath);
+          if (imgFile) {
+            const blob = await imgFile.async('blob');
+            const url = URL.createObjectURL(blob);
+            epubData.blobUrls.push(url);
+            if (img.tagName.toLowerCase() === 'img') {
+              img.setAttribute('src', url);
+            } else {
+              const replacement = document.createElement('img');
+              replacement.src = url;
+              img.replaceWith(replacement);
+            }
+          }
+        }
+
+        // Remove inline color/background styles so dark theme stays pristine
+        doc.body.querySelectorAll('[style]').forEach(el => {
+          el.style.color = '';
+          el.style.background = '';
+          el.style.backgroundColor = '';
+          el.style.fontFamily = '';
+          el.style.fontSize = '';
+        });
+
+        const heading = doc.body.querySelector('h1, h2, h3')?.textContent?.trim();
+        if (heading && ch.title.startsWith('Bölüm ')) ch.title = heading.slice(0, 60);
+
+        return doc.body.innerHTML;
+      },
+
+      async inspectPdf(buffer) {
+        const pdf = await pdfjsLib.getDocument({ data: buffer.slice(0) }).promise;
+        let cover = null;
+        try {
+          const page = await pdf.getPage(1);
+          const vp = page.getViewport({ scale: 0.45 });
+          const canvas = document.createElement('canvas');
+          canvas.width = vp.width;
+          canvas.height = vp.height;
+          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+          cover = canvas.toDataURL('image/jpeg', 0.72);
+        } catch {}
+        return { numPages: pdf.numPages, cover };
+      }
+    };
+
+    // ================= MAIN APP CONTROLLER =================
+    const App = {
+      books: [],
+      openBookIds: JSON.parse(localStorage.getItem('nocturne_open_tabs') || '[]'),
+      libFilter: 'all',
+
+      async init() {
+        await DB.open();
+        this.bindEvents();
+        Settings.loadUI();
+        await this.refreshAll();
+      },
+
+      bindEvents() {
+        $('fileInput').addEventListener('change', async (e) => {
+          const files = Array.from(e.target.files || []);
+          if (!files.length) return;
+          toast(`${files.length} dosya içe aktarılıyor...`);
+          let added = 0;
+          for (const f of files) {
+            try {
+              await Parsers.importFile(f);
+              added++;
+            } catch (err) {
+              toast(`Hata (${f.name}): ${err.message}`);
+            }
+          }
+          e.target.value = '';
+          if (added > 0) {
+            toast(`${added} kitap kütüphaneye eklendi.`);
+            await this.refreshAll();
+          }
+        });
+      },
+
+      async refreshAll() {
+        this.books = await DB.getAll('books_meta');
+        this.books.sort((a, b) => (b.lastOpened || b.addedAt) - (a.lastOpened || a.addedAt));
+        this.renderLibrary();
+        this.renderStats();
+        this.renderOpenTabs();
+        await Vocab.render();
+        await Notes.render();
+      },
+
+      async renderStats() {
+        const vocab = await DB.getAll('vocab');
+        const totalMin = this.books.reduce((s, b) => s + (b.readMinutes || 0), 0);
+        $('statBooks').textContent = this.books.length;
+        $('statVocab').textContent = vocab.length;
+        $('statMinutes').textContent = `${Math.round(totalMin)} dk`;
+      },
+
+      renderOpenTabs() {
+        const bar = $('openTabsBar');
+        const valid = this.openBookIds.map(id => this.books.find(b => b.id === id)).filter(Boolean);
+        if (!valid.length) {
+          bar.style.display = 'none';
+          return;
+        }
+        bar.style.display = 'flex';
+        bar.innerHTML = valid.map(b => `
+          <div class="open-tab-pill" onclick="Reader.open('${b.id}')">
+            <span class="open-tab-dot"></span>
+            <span>${esc(b.title)}</span>
+          </div>
+        `).join('');
+      },
+
+      setLibFilter(f, btn) {
+        this.libFilter = f;
+        document.querySelectorAll('#libraryFilters .chip').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        this.renderLibrary();
+      },
+
+      renderLibrary() {
+        const q = ($('librarySearch').value || '').trim().toLowerCase();
+        const filtered = this.books.filter(b => {
+          if (this.libFilter === 'favorite' && !b.favorite) return false;
+          if (['reading', 'toread', 'finished'].includes(this.libFilter) && b.status !== this.libFilter) return false;
+          if (q && !b.title.toLowerCase().includes(q) && !(b.author || '').toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const grid = $('bookGrid');
+        const empty = $('libraryEmpty');
+
+        if (!filtered.length) {
+          grid.innerHTML = '';
+          empty.style.display = 'block';
+          return;
+        }
+        empty.style.display = 'none';
+
+        grid.innerHTML = filtered.map(b => `
+          <div class="book-card" onclick="Reader.open('${b.id}')">
+            <div class="book-cover">
+              <span class="book-format-badge">${esc(b.format)}</span>
+              <button class="book-menu-btn" onclick="event.stopPropagation(); App.openBookMenu('${b.id}')">⋮</button>
+              ${b.cover
+                ? `<img src="${b.cover}" alt="${esc(b.title)}" loading="lazy" />`
+                : `<div class="book-cover-fallback">
+                    <span style="font-size:10px; color:var(--text-2); margin-top:26px;">${esc(b.author)}</span>
+                    <span style="font-family:'Literata',serif; font-size:15px; font-weight:600; line-height:1.3; color:var(--text-0);">${esc(b.title)}</span>
+                  </div>`
+              }
+            </div>
+            <div class="book-info">
+              <div class="book-title">${esc(b.title)}</div>
+              <div class="book-author">${esc(b.author)}</div>
+              <div class="progress-track"><div class="progress-fill" style="width:${b.progress || 0}%"></div></div>
+              <div class="book-meta-row">
+                <span>%${b.progress || 0}</span>
+                <span>${b.favorite ? '★ Favori' : (b.status === 'finished' ? 'Bitti' : b.status === 'reading' ? 'Okunuyor' : 'Yeni')}</span>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      },
+
+      openBookMenu(id) {
+        const b = this.books.find(x => x.id === id);
+        if (!b) return;
+        $('bookMenuTitle').textContent = b.title;
+        $('bookMenuBody').innerHTML = `
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button class="btn-ghost" style="justify-content:space-between;" onclick="App.toggleFav('${id}')">
+              <span>${b.favorite ? 'Favorilerden Çıkar' : 'Favorilere Ekle'}</span><span>★</span>
+            </button>
+            <button class="btn-ghost" style="justify-content:space-between;" onclick="App.setStatus('${id}', 'reading')">
+              <span>Durum: Okunuyor</span><span>●</span>
+            </button>
+            <button class="btn-ghost" style="justify-content:space-between;" onclick="App.setStatus('${id}', 'finished')">
+              <span>Durum: Okundu / Bitti</span><span>✓</span>
+            </button>
+            <button class="btn-ghost" style="justify-content:space-between; color:var(--danger); border-color:rgba(229,107,111,0.3);" onclick="App.deleteBook('${id}')">
+              <span>Kitabı Kütüphaneden Sil</span><span>🗑</span>
+            </button>
+          </div>
+        `;
+        Sheets.open('sheet-book-menu');
+      },
+
+      async toggleFav(id) {
+        const b = await DB.get('books_meta', id);
+        b.favorite = !b.favorite;
+        await DB.put('books_meta', b);
+        Sheets.closeAll();
+        await this.refreshAll();
+        toast(b.favorite ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.');
+      },
+
+      async setStatus(id, status) {
+        const b = await DB.get('books_meta', id);
+        b.status = status;
+        if (status === 'finished') b.progress = 100;
+        await DB.put('books_meta', b);
+        Sheets.closeAll();
+        await this.refreshAll();
+      },
+
+      async deleteBook(id) {
+        if (!confirm('Bu kitabı cihazdan kalıcı olarak silmek istiyor musun?')) return;
+        await DB.del('books_meta', id);
+        await DB.del('books_files', id);
+        this.openBookIds = this.openBookIds.filter(x => x !== id);
+        localStorage.setItem('nocturne_open_tabs', JSON.stringify(this.openBookIds));
+        Sheets.closeAll();
+        await this.refreshAll();
+        toast('Kitap silindi.');
+      },
+
+      switchView(name, btn) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        $(`view-${name}`).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        btn.classList.add('active');
+      }
+    };
+
+    // ================= READER ENGINE =================
+    const Reader = {
+      book: null,
+      formatData: null,
+      currentUnit: 0,
+      totalUnits: 1,
+      barsVisible: true,
+      bionicOn: false,
+      pdfDarkMode: true,
+      pdfReflowMode: false,
+      currentPlainText: '',
+      readTimer: null,
+      lastCanvasForOCR: null,
+
+      themes: {
+        obsidian:   { bg: '#09090B', text: '#DCDCE2', muted: '#787885' },
+        anthracite: { bg: '#16171D', text: '#E2E2EA', muted: '#8B8B9A' },
+        sepia:      { bg: '#1C1814', text: '#E2D6C5', muted: '#9A8D7D' },
+        eink:       { bg: '#F2EFE9', text: '#1A1A1D', muted: '#63636B' }
+      },
+
+      loadPrefs() {
+        const prefs = JSON.parse(localStorage.getItem('nocturne_reader_prefs') || '{}');
+        this.setTheme(prefs.theme || 'obsidian', false);
+        document.documentElement.style.setProperty('--r-size', (prefs.size || 18) + 'px');
+        $('valFontSize').textContent = prefs.size || 18;
+        document.documentElement.style.setProperty('--r-font', prefs.font || "'Literata', Georgia, serif");
+        $('ctrlFont').value = prefs.font || "'Literata', Georgia, serif";
+        document.documentElement.style.setProperty('--r-lh', prefs.lh || 1.78);
+        $('ctrlLineHeight').value = prefs.lh || 1.78;
+        this.bionicOn = !!prefs.bionic;
+        $('ctrlBionic').checked = this.bionicOn;
+      },
+
+      savePrefs() {
+        const style = getComputedStyle(document.documentElement);
+        localStorage.setItem('nocturne_reader_prefs', JSON.stringify({
+          theme: this.activeTheme || 'obsidian',
+          size: parseInt($('valFontSize').textContent, 10),
+          font: $('ctrlFont').value,
+          lh: parseFloat($('ctrlLineHeight').value),
+          bionic: this.bionicOn
+        }));
+      },
+
+      async open(bookId) {
+        const meta = await DB.get('books_meta', bookId);
+        const fileObj = await DB.get('books_files', bookId);
+        if (!meta || !fileObj) return toast('Kitap dosyası bulunamadı.');
+
+        this.loadPrefs();
+        this.book = meta;
+        this.currentUnit = meta.currentUnit || 0;
+        this.formatData = null;
+        this.pdfReflowMode = false;
+
+        // Track multi-document open tabs (max 5)
+        App.openBookIds = [bookId, ...App.openBookIds.filter(x => x !== bookId)].slice(0, 5);
+        localStorage.setItem('nocturne_open_tabs', JSON.stringify(App.openBookIds));
+
+        meta.lastOpened = Date.now();
+        if (meta.status === 'toread') meta.status = 'reading';
+        await DB.put('books_meta', meta);
+
+        $('readerBookTitle').textContent = meta.title;
+        $('readerContent').innerHTML = `<div style="text-align:center; padding:80px 0; color:var(--text-2);"><span class="spinner"></span><div style="margin-top:12px;">Kitap hazırlanıyor...</div></div>`;
+        $('readerOverlay').classList.add('open');
+        $('btnPdfOcr').style.display = meta.format === 'PDF' ? 'grid' : 'none';
+        $('pdfControlsRow').style.display = meta.format === 'PDF' ? 'flex' : 'none';
+
+        try {
+          if (meta.format === 'EPUB') {
+            this.formatData = await Parsers.loadEpubFull(fileObj.data);
+            this.totalUnits = Math.max(1, this.formatData.chapters.length);
+          } else if (meta.format === 'PDF') {
+            const pdf = await pdfjsLib.getDocument({ data: fileObj.data.slice(0) }).promise;
+            this.formatData = { pdf };
+            this.totalUnits = pdf.numPages;
+          } else if (meta.format === 'TXT' || meta.format === 'MD') {
+            const raw = new TextDecoder('utf-8').decode(fileObj.data);
+            const chunks = this.splitTextChunks(raw, 8500);
+            this.formatData = { chunks };
+            this.totalUnits = chunks.length;
+          } else if (meta.format === 'DOCX') {
+            const res = await mammoth.convertToHtml({ arrayBuffer: fileObj.data.slice(0) });
+            const chunks = this.splitHtmlChunks(res.value);
+            this.formatData = { chunks };
+            this.totalUnits = chunks.length;
+          }
+
+          meta.totalUnits = this.totalUnits;
+          await DB.put('books_meta', meta);
+          await this.renderUnit(Math.min(this.currentUnit, this.totalUnits - 1));
+          this.startReadingTimer();
+        } catch (err) {
+          $('readerContent').innerHTML = `<div class="ai-box" style="color:var(--danger);">Kitap açılamadı: ${esc(err.message)}</div>`;
+        }
+      },
+
+      splitTextChunks(text, size) {
+        const paras = text.split(/\n\s*\n/);
+        const chunks = [];
+        let buf = '';
+        for (const p of paras) {
+          if ((buf.length + p.length) > size && buf.length > 0) {
+            chunks.push(buf);
+            buf = '';
+          }
+          buf += `<p>${esc(p).replace(/\n/g, '<br/>')}</p>`;
+        }
+        if (buf) chunks.push(buf);
+        return chunks.length ? chunks : ['<p>Boş belge.</p>'];
+      },
+
+      splitHtmlChunks(html) {
+        const div = document.createElement('div');
+        div.innerHTML = html;
+        const nodes = Array.from(div.children);
+        const chunks = [];
+        let buf = '';
+        for (const n of nodes) {
+          if (buf.length > 9000) { chunks.push(buf); buf = ''; }
+          buf += n.outerHTML;
+        }
+        if (buf) chunks.push(buf);
+        return chunks.length ? chunks : [html || '<p>Boş belge.</p>'];
+      },
+
+      async renderUnit(unitIndex) {
+        this.currentUnit = Math.max(0, Math.min(unitIndex, this.totalUnits - 1));
+        TTS.stop();
+        SelectionMgr.hide();
+        this.lastCanvasForOCR = null;
+
+        const container = $('readerContent');
+        $('readerScroll').scrollTop = 0;
+
+        if (this.book.format === 'EPUB') {
+          const ch = this.formatData.chapters[this.currentUnit];
+          $('readerChapterSub').textContent = ch.title;
+          container.innerHTML = await Parsers.renderEpubChapter(this.formatData, this.currentUnit);
+          this.currentPlainText = container.innerText;
+          await this.applyBookHighlights();
+          if (this.bionicOn) this.applyBionicToContainer(container);
+        } else if (this.book.format === 'PDF') {
+          $('readerChapterSub').textContent = `Sayfa ${this.currentUnit + 1} / ${this.totalUnits}`;
+          await this.renderPdfPage(this.currentUnit + 1);
+        } else {
+          $('readerChapterSub').textContent = `Kısım ${this.currentUnit + 1} / ${this.totalUnits}`;
+          container.innerHTML = this.formatData.chunks[this.currentUnit];
+          this.currentPlainText = container.innerText;
+          await this.applyBookHighlights();
+          if (this.bionicOn) this.applyBionicToContainer(container);
+        }
+
+        // Update progress UI & DB
+        const pct = this.totalUnits <= 1 ? 100 : Math.round(((this.currentUnit + 1) / this.totalUnits) * 100);
+        $('readerSlider').max = Math.max(0, this.totalUnits - 1);
+        $('readerSlider').value = this.currentUnit;
+        $('readerPosLabel').textContent = `${this.currentUnit + 1} / ${this.totalUnits}`;
+
+        this.book.currentUnit = this.currentUnit;
+        this.book.progress = pct;
+        if (pct === 100) this.book.status = 'finished';
+        await DB.put('books_meta', this.book);
+      },
+
+      async renderPdfPage(pageNum) {
+        const container = $('readerContent');
+        container.innerHTML = '';
+
+        const page = await this.formatData.pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const extractedText = textContent.items.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+        this.currentPlainText = extractedText;
+
+        // Check if we already have cached AI OCR text for this exact page
+        const ocrKey = `ocr::${this.book.id}::${pageNum}`;
+        const cachedOcr = await DB.get('ai_cache', ocrKey);
+
+        if (this.pdfReflowMode) {
+          const textToShow = cachedOcr?.value || extractedText;
+          if (!textToShow || textToShow.length < 20) {
+            container.innerHTML = `
+              <div class="pdf-ocr-banner">
+                <span>Bu sayfa görsel (taranmış) PDF. Metin akışı için AI OCR ile tara.</span>
+                <button class="btn-primary" style="padding:7px 12px; font-size:12px;" onclick="Reader.runPdfOCR()">AI OCR Tara</button>
+              </div>`;
+          } else {
+            container.innerHTML = `<div class="ocr-extracted-box"><div class="ocr-badge">Metin Akışı Modu · Sayfa ${pageNum}</div>${textToShow.split(/\n+/).map(p => `<p>${esc(p)}</p>`).join('')}</div>`;
+            this.currentPlainText = textToShow;
+            await this.applyBookHighlights();
+            if (this.bionicOn) this.applyBionicToContainer(container);
+            return;
+          }
+        }
+
+        // If scanned PDF (almost no embedded text) show smart OCR banner
+        if (extractedText.length < 25 && !cachedOcr) {
+          const banner = document.createElement('div');
+          banner.className = 'pdf-ocr-banner';
+          banner.innerHTML = `
+            <span>Taranmış sayfa algılandı — Kelimeleri seçilebilir yapmak için tara:</span>
+            <button class="btn-primary" style="padding:7px 12px; font-size:12px; flex-shrink:0;" onclick="Reader.runPdfOCR()">✦ AI OCR</button>
+          `;
+          container.appendChild(banner);
+        }
+
+        // If cached OCR exists, render clean selectable box right above/below
+        if (cachedOcr?.value) {
+          const box = document.createElement('div');
+          box.className = 'ocr-extracted-box';
+          box.innerHTML = `<div class="ocr-badge">✦ AI OCR Seçilebilir Metin · Sayfa ${pageNum}</div>${cachedOcr.value.split(/\n+/).map(p => `<p>${esc(p)}</p>`).join('')}`;
+          container.appendChild(box);
+          this.currentPlainText = cachedOcr.value;
+        }
+
+        // Render high-DPI Canvas + Pixel-Aligned Selectable Text Layer
+        const unscaledVp = page.getViewport({ scale: 1 });
+        const availWidth = Math.min(container.clientWidth || (window.innerWidth - 44), 720);
+        const displayScale = availWidth / unscaledVp.width;
+        const viewport = page.getViewport({ scale: displayScale });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        const wrapper = document.createElement('div');
+        wrapper.className = `pdf-page-wrapper ${this.pdfDarkMode ? 'pdf-dark' : ''}`;
+        wrapper.style.width = `${viewport.width}px`;
+        wrapper.style.height = `${viewport.height}px`;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${viewport.width}px`;
+        canvas.style.height = `${viewport.height}px`;
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        wrapper.appendChild(canvas);
+
+        // Selectable Text Layer Overlay
+        const textLayer = document.createElement('div');
+        textLayer.className = 'pdf-text-layer';
+        for (const item of textContent.items) {
+          if (!item.str) continue;
+          const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+          const fontHeight = Math.hypot(tx[2], tx[3]);
+          const angle = Math.atan2(tx[1], tx[0]);
+
+          const span = document.createElement('span');
+          span.textContent = item.str;
+          span.style.left = `${tx[4]}px`;
+          span.style.top = `${tx[5] - fontHeight}px`;
+          span.style.fontSize = `${fontHeight}px`;
+          if (angle !== 0) span.style.transform = `rotate(${angle}rad)`;
+          textLayer.appendChild(span);
+        }
+        wrapper.appendChild(textLayer);
+        container.appendChild(wrapper);
+
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        this.lastCanvasForOCR = canvas;
+      },
+
+      async runPdfOCR() {
+        if (!this.book || this.book.format !== 'PDF') return;
+        if (!this.lastCanvasForOCR) {
+          this.pdfReflowMode = false;
+          await this.renderPdfPage(this.currentUnit + 1);
+        }
+        if (!this.lastCanvasForOCR) return toast('Sayfa görüntüsü alınamadı.');
+
+        toast('Yapay zeka sayfayı okuyor (OCR)...');
+        try {
+          const dataUrl = this.lastCanvasForOCR.toDataURL('image/jpeg', 0.84);
+          const base64 = dataUrl.split(',')[1];
+          const text = await AI.ocrPageImage(base64);
+          const ocrKey = `ocr::${this.book.id}::${this.currentUnit + 1}`;
+          await DB.put('ai_cache', { key: ocrKey, value: text, ts: Date.now() });
+          toast('Sayfa tamamen seçilebilir hale getirildi!');
+          await this.renderPdfPage(this.currentUnit + 1);
+        } catch (err) {
+          toast(err.message);
+        }
+      },
+
+      async applyBookHighlights() {
+        const allHl = (await DB.getAll('highlights')).filter(h => h.bookId === this.book.id && h.unit === this.currentUnit);
+        if (!allHl.length) return;
+        const root = $('readerContent');
+        for (const hl of allHl) {
+          this.highlightTextInDOM(root, hl.text, hl.color, hl.id);
+        }
+      },
+
+      highlightTextInDOM(root, phrase, color, hlId) {
+        if (!phrase || phrase.length < 2) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.parentElement?.tagName === 'MARK') continue;
+          const idx = node.nodeValue.indexOf(phrase);
+          if (idx !== -1) {
+            const range = document.createRange();
+            range.setStart(node, idx);
+            range.setEnd(node, idx + phrase.length);
+            const mark = document.createElement('mark');
+            mark.className = `hl hl-${color}`;
+            mark.dataset.hlId = hlId;
+            try { range.surroundContents(mark); } catch {}
+            break;
+          }
+        }
+      },
+
+      applyBionicToContainer(root) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        let n;
+        while ((n = walker.nextNode())) {
+          if (n.nodeValue.trim().length > 2 && !['SCRIPT','STYLE'].includes(n.parentElement?.tagName)) {
+            nodes.push(n);
+          }
+        }
+        for (const textNode of nodes) {
+          const frag = document.createDocumentFragment();
+          const tokens = textNode.nodeValue.split(/(\s+)/);
+          for (const tok of tokens) {
+            if (/^\s+$/.test(tok) || tok.length < 2) {
+              frag.appendChild(document.createTextNode(tok));
+            } else {
+              const splitAt = Math.ceil(tok.length * 0.45);
+              const b = document.createElement('span');
+              b.className = 'bionic-b';
+              b.textContent = tok.slice(0, splitAt);
+              frag.appendChild(b);
+              frag.appendChild(document.createTextNode(tok.slice(splitAt)));
+            }
+          }
+          textNode.parentNode?.replaceChild(frag, textNode);
+        }
+      },
+
+      prevUnit() { if (this.currentUnit > 0) this.renderUnit(this.currentUnit - 1); },
+      nextUnit() { if (this.currentUnit < this.totalUnits - 1) this.renderUnit(this.currentUnit + 1); },
+      seekUnit(val) { this.renderUnit(parseInt(val, 10)); },
+
+      toggleBars() {
+        this.barsVisible = !this.barsVisible;
+        $('readerTopBar').classList.toggle('hidden', !this.barsVisible);
+        $('readerBottomBar').classList.toggle('hidden', !this.barsVisible);
+      },
+
+      setTheme(name, save = true) {
+        const t = this.themes[name] || this.themes.obsidian;
+        this.activeTheme = name;
+        document.documentElement.style.setProperty('--r-bg', t.bg);
+        document.documentElement.style.setProperty('--r-text', t.text);
+        document.documentElement.style.setProperty('--r-muted', t.muted);
+        document.querySelectorAll('.theme-btn').forEach(b => b.classList.toggle('active', b.dataset.theme === name));
+        if (save) this.savePrefs();
+      },
+
+      stepFontSize(delta) {
+        const cur = parseInt($('valFontSize').textContent, 10);
+        const next = Math.max(13, Math.min(30, cur + delta));
+        $('valFontSize').textContent = next;
+        document.documentElement.style.setProperty('--r-size', next + 'px');
+        this.savePrefs();
+      },
+
+      updateTypo() {
+        document.documentElement.style.setProperty('--r-font', $('ctrlFont').value);
+        document.documentElement.style.setProperty('--r-lh', $('ctrlLineHeight').value);
+        this.savePrefs();
+      },
+
+      setDimmer(val) {
+        $('dimmerLayer').style.opacity = val;
+      },
+
+      toggleBionic(checked) {
+        this.bionicOn = checked;
+        this.savePrefs();
+        if (this.book) this.renderUnit(this.currentUnit);
+      },
+
+      togglePdfDark() {
+        this.pdfDarkMode = !this.pdfDarkMode;
+        document.querySelectorAll('.pdf-page-wrapper').forEach(w => w.classList.toggle('pdf-dark', this.pdfDarkMode));
+        toast(this.pdfDarkMode ? 'PDF koyu mod açık.' : 'PDF orijinal renkler.');
+      },
+
+      togglePdfReflow() {
+        this.pdfReflowMode = !this.pdfReflowMode;
+        this.renderUnit(this.currentUnit);
+        toast(this.pdfReflowMode ? 'Metin Akışı modu açık.' : 'Sayfa görünümüne dönüldü.');
+      },
+
+      openAppearance() { Sheets.open('sheet-appearance'); },
+
+      openTOC() {
+        const body = $('tocBody');
+        if (this.book.format === 'EPUB' && this.formatData?.chapters) {
+          body.innerHTML = this.formatData.chapters.map((c, idx) => `
+            <div class="toc-item ${idx === this.currentUnit ? 'active' : ''}" onclick="Reader.renderUnit(${idx}); Sheets.closeAll();">
+              <span>${esc(c.title)}</span>
+              <span style="font-size:11px; opacity:0.6;">${idx + 1}</span>
+            </div>
+          `).join('');
+        } else {
+          let html = '';
+          for (let i = 0; i < this.totalUnits; i++) {
+            html += `
+              <div class="toc-item ${i === this.currentUnit ? 'active' : ''}" onclick="Reader.renderUnit(${i}); Sheets.closeAll();">
+                <span>${this.book.format === 'PDF' ? 'Sayfa' : 'Bölüm'} ${i + 1}</span>
+              </div>`;
+          }
+          body.innerHTML = html;
+        }
+        Sheets.open('sheet-toc');
+      },
+
+      startReadingTimer() {
+        clearInterval(this.readTimer);
+        this.readTimer = setInterval(async () => {
+          if (!this.book || document.hidden) return;
+          this.book.readMinutes = (this.book.readMinutes || 0) + 0.5;
+          await DB.put('books_meta', this.book);
+        }, 30000);
+      },
+
+      async close() {
+        clearInterval(this.readTimer);
+        TTS.stop();
+        SelectionMgr.hide();
+        Sheets.closeAll();
+        if (this.formatData?.blobUrls) {
+          this.formatData.blobUrls.forEach(u => URL.revokeObjectURL(u));
+        }
+        $('readerOverlay').classList.remove('open');
+        await App.refreshAll();
+      }
+    };
+
+    // Toggle reader bars on clean tap (when no text selected)
+    $('readerScroll').addEventListener('click', (e) => {
+      if (e.target.closest('button, a, .pdf-ocr-banner')) return;
+      const sel = window.getSelection()?.toString().trim();
+      if (!sel) Reader.toggleBars();
+    });
+
+    // ================= SELECTION & CONTEXT AI =================
+    const SelectionMgr = {
+      text: '',
+      context: '',
+      debounce: null,
+
+      init() {
+        document.addEventListener('selectionchange', () => {
+          if (!$('readerOverlay').classList.contains('open')) return;
+          clearTimeout(this.debounce);
+          this.debounce = setTimeout(() => this.checkSelection(), 260);
+        });
+      },
+
+      checkSelection() {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) return;
+        const raw = sel.toString().replace(/\s+/g, ' ').trim();
+        if (raw.length < 2) return;
+
+        // Ensure selection is inside readerContent
+        const anchor = sel.anchorNode;
+        if (!anchor || !$('readerContent').contains(anchor)) return;
+
+        this.text = raw;
+        const containerText = anchor.parentElement?.closest('p, div, li, blockquote')?.innerText || Reader.currentPlainText || raw;
+        this.context = containerText.replace(/\s+/g, ' ').trim().slice(0, 700);
+
+        $('selPreviewText').textContent = `“${raw.slice(0, 80)}${raw.length > 80 ? '...' : ''}”`;
+        $('selectionBar').classList.add('visible');
+      },
+
+      hide() {
+        $('selectionBar').classList.remove('visible');
+      },
+
+      async askAI() {
+        if (!this.text) return;
+        this.hide();
+        const word = this.text;
+        const ctx = this.context;
+
+        $('aiLookupBody').innerHTML = `
+          <div style="text-align:center; padding:36px 0; color:var(--text-2);">
+            <span class="spinner"></span>
+            <div style="margin-top:12px;">Bağlam analiz ediliyor...</div>
+          </div>`;
+        Sheets.open('sheet-ai-lookup');
+
+        try {
+          const data = await AI.lookupInContext(word, ctx, Reader.book?.title || 'Kitap');
+          const syns = (data.synonyms || []).filter(Boolean);
+          $('aiLookupBody').innerHTML = `
+            <div class="ai-word-hero">
+              <div>
+                <div class="ai-word-title">${esc(word)}</div>
+                <div>
+                  <span class="ai-meta-tag">${esc(data.lang || 'TR')}</span>
+                  ${data.phonetic ? `<span class="ai-meta-tag">${esc(data.phonetic)}</span>` : ''}
+                </div>
+              </div>
+              <button class="r-icon-btn" onclick="SelectionMgr.speakText('${esc(word).replace(/'/g, "\\'")}', '${data.lang === 'EN' ? 'en-US' : 'tr-TR'}')" title="Dinle">🔊</button>
+            </div>
+
+            <div class="ai-box">
+              <div class="ai-box-label">Kısa Anlam</div>
+              <div style="font-size:15.5px; font-weight:600; color:var(--text-0);">${esc(data.shortMeaning)}</div>
+            </div>
+
+            <div class="ai-box">
+              <div class="ai-box-label">Bu Cümledeki Bağlam & Nüans</div>
+              <div>${esc(data.contextExplanation)}</div>
+            </div>
+
+            ${syns.length ? `
+              <div class="ai-box">
+                <div class="ai-box-label">Yakın Anlamlılar</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  ${syns.map(s => `<span class="lang-pill" style="padding:4px 9px; font-size:12px;">${esc(s)}</span>`).join('')}
+                </div>
+              </div>` : ''}
+
+            <button class="btn-primary" style="width:100%; justify-content:center; margin-top:4px;" id="btnSaveAiVocab">
+              + Kelime Havuzuna Kaydet
+            </button>
+          `;
+
+          $('btnSaveAiVocab').onclick = async () => {
+            await Vocab.add({
+              word,
+              lang: data.lang || 'EN',
+              meaning: data.shortMeaning,
+              explanation: data.contextExplanation,
+              context: ctx,
+              bookTitle: Reader.book?.title || ''
+            });
+            $('btnSaveAiVocab').textContent = '✓ Kelime Havuzuna Eklendi';
+            $('btnSaveAiVocab').disabled = true;
+          };
+        } catch (err) {
+          $('aiLookupBody').innerHTML = `<div class="ai-box" style="color:var(--danger);">${esc(err.message)}</div>`;
+        }
+      },
+
+      async quickSaveVocab() {
+        if (!this.text) return;
+        const isEn = /[a-zA-Z]/.test(this.text) && !/[ğüşöçıİĞÜŞÖÇ]/.test(this.text);
+        await Vocab.add({
+          word: this.text,
+          lang: isEn ? 'EN' : 'TR',
+          meaning: 'AI ile anlamlandırılmadı (Karttan güncelleyebilirsin)',
+          explanation: '',
+          context: this.context,
+          bookTitle: Reader.book?.title || ''
+        });
+        this.hide();
+      },
+
+      async highlight(color) {
+        if (!this.text || !Reader.book) return;
+        const hl = {
+          id: uid(),
+          bookId: Reader.book.id,
+          bookTitle: Reader.book.title,
+          unit: Reader.currentUnit,
+          text: this.text,
+          note: '',
+          color,
+          createdAt: Date.now()
+        };
+        await DB.put('highlights', hl);
+        Reader.highlightTextInDOM($('readerContent'), hl.text, color, hl.id);
+        this.hide();
+        window.getSelection()?.removeAllRanges();
+        toast('Vurgu kaydedildi.');
+      },
+
+      openNoteModal() {
+        if (!this.text) return;
+        this.hide();
+        $('noteQuotePreview').textContent = `“${this.text}”`;
+        $('noteTextInput').value = '';
+        Sheets.open('sheet-note-modal');
+      },
+
+      async saveNote() {
+        const note = $('noteTextInput').value.trim();
+        const hl = {
+          id: uid(),
+          bookId: Reader.book?.id || '',
+          bookTitle: Reader.book?.title || '',
+          unit: Reader.currentUnit,
+          text: this.text,
+          note,
+          color: 'purple',
+          createdAt: Date.now()
+        };
+        await DB.put('highlights', hl);
+        Reader.highlightTextInDOM($('readerContent'), hl.text, 'purple', hl.id);
+        Sheets.closeAll();
+        toast('Alıntı ve not kaydedildi.');
+      },
+
+      speakSelection() {
+        if (!this.text) return;
+        const isEn = /[a-zA-Z]/.test(this.text) && !/[ğüşöçıİĞÜŞÖÇ]/.test(this.text);
+        this.speakText(this.text, isEn ? 'en-US' : 'tr-TR');
+      },
+
+      speakText(txt, lang) {
+        if (!('speechSynthesis' in window)) return toast('Tarayıcı seslendirmeyi desteklemiyor.');
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(txt);
+        u.lang = lang;
+        u.rate = 0.95;
+        speechSynthesis.speak(u);
+      }
+    };
+    SelectionMgr.init();
+
+    // ================= SPOILER-FREE AI ASSISTANT =================
+    const AIAssistant = {
+      history: [],
+      open() {
+        if (!Reader.book) return;
+        $('aiScopeInfo').textContent = `${Reader.book.title} · %${Reader.book.progress} (Spoiler koruması aktif)`;
+        if (!this.history.length) {
+          $('aiChatList').innerHTML = `<div class="chat-msg ai">Merhaba! Şu an <b>%${Reader.book.progress}</b> seviyesindesin. Sadece okuduğun yere kadar olan içeriğe göre sorularını yanıtlayabilirim — spoiler vermem.</div>`;
+        }
+        Sheets.open('sheet-ai-assistant');
+      },
+
+      sendQuick(prompt) {
+        $('aiChatInput').value = prompt;
+        this.send();
+      },
+
+      async send() {
+        const input = $('aiChatInput');
+        const q = input.value.trim();
+        if (!q) return;
+        input.value = '';
+
+        const list = $('aiChatList');
+        list.innerHTML += `<div class="chat-msg user">${esc(q)}</div>`;
+        const loadingId = 'msg_' + uid();
+        list.innerHTML += `<div class="chat-msg ai" id="${loadingId}"><span class="spinner"></span> Düşünüyor...</div>`;
+        list.scrollTop = list.scrollHeight;
+
+        const currentSnippet = (Reader.currentPlainText || '').slice(0, 4500);
+        const sys = `Sen kullanıcının kitap okuma asistanısın.
+Kitap: "${Reader.book.title}" (Yazar: ${Reader.book.author}).
+Kullanıcı şu an kitabın %${Reader.book.progress} noktasında (${Reader.currentUnit + 1}. bölüm/sayfa).
+KESİN KURAL: Kullanıcının henüz okumadığı sonraki bölümlerden veya kitabın sonundan KESİNLİKLE spoiler verme.
+Türkçe, net, derinlikli ve akıcı yanıt ver.`;
+
+        const prompt = `Mevcut okunan bölüm metni:\n"""\n${currentSnippet}\n"""\n\nKullanıcının sorusu: ${q}`;
+
+        try {
+          const res = await AI.generate([{ text: prompt }], sys, false);
+          $(loadingId).textContent = res.text;
+          this.history.push({ q, a: res.text });
+        } catch (err) {
+          $(loadingId).innerHTML = `<span style="color:var(--danger);">${esc(err.message)}</span>`;
+        }
+        list.scrollTop = list.scrollHeight;
+      }
+    };
+
+    // ================= TTS ENGINE =================
+    const TTS = {
+      active: false,
+      paused: false,
+      chunks: [],
+      idx: 0,
+
+      toggle() {
+        if (this.active) this.stop();
+        else this.start();
+      },
+
+      start() {
+        if (!('speechSynthesis' in window)) return toast('Sesli okuma desteklenmiyor.');
+        const text = (Reader.currentPlainText || '').trim();
+        if (!text) return toast('Okunacak metin bulunamadı.');
+
+        this.chunks = text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
+        this.idx = 0;
+        this.active = true;
+        this.paused = false;
+        $('ttsBar').classList.add('active');
+        $('btnTTS').classList.add('active');
+        this.speakNext();
+      },
+
+      speakNext() {
+        if (!this.active || this.idx >= this.chunks.length) {
+          this.stop();
+          return;
+        }
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(this.chunks[this.idx].trim());
+        u.lang = $('ttsLang').value;
+        u.rate = parseFloat($('ttsRate').value);
+        $('ttsStatusText').textContent = `Cümle ${this.idx + 1} / ${this.chunks.length}`;
+        u.onend = () => {
+          if (this.active && !this.paused) {
+            this.idx++;
+            this.speakNext();
+          }
+        };
+        speechSynthesis.speak(u);
+      },
+
+      playPause() {
+        if (!this.active) return;
+        if (this.paused) {
+          this.paused = false;
+          speechSynthesis.resume();
+          $('ttsPlayPauseBtn').textContent = '❚❚';
+        } else {
+          this.paused = true;
+          speechSynthesis.pause();
+          $('ttsPlayPauseBtn').textContent = '▶';
+        }
+      },
+
+      restart() {
+        if (this.active) this.speakNext();
+      },
+
+      stop() {
+        this.active = false;
+        this.paused = false;
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        $('ttsBar').classList.remove('active');
+        $('btnTTS').classList.remove('active');
+      }
+    };
+
+    // ================= VOCABULARY POOL =================
+    const Vocab = {
+      items: [],
+      filter: 'all',
+      fcIndex: 0,
+
+      async add(entry) {
+        const item = { id: uid(), ...entry, createdAt: Date.now() };
+        await DB.put('vocab', item);
+        toast(`"${entry.word}" kelime havuzuna eklendi.`);
+        await this.render();
+        await App.renderStats();
+      },
+
+      setFilter(f, btn) {
+        this.filter = f;
+        btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        this.render();
+      },
+
+      async render() {
+        this.items = (await DB.getAll('vocab')).sort((a, b) => b.createdAt - a.createdAt);
+        const q = ($('vocabSearch')?.value || '').trim().toLowerCase();
+        const filtered = this.items.filter(v => {
+          if (this.filter !== 'all' && v.lang !== this.filter) return false;
+          if (q && !v.word.toLowerCase().includes(q) && !(v.meaning || '').toLowerCase().includes(q) && !(v.bookTitle || '').toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const list = $('vocabList');
+        if (!filtered.length) {
+          list.innerHTML = `<div class="empty-state"><h3>Kelime Havuzu Boş</h3><p>Kitap okurken bilmediğin herhangi bir İngilizce veya Türkçe kelimeyi seçip havuza ekle.</p></div>`;
+          return;
+        }
+
+        list.innerHTML = filtered.map(v => `
+          <div class="vocab-item">
+            <div class="vocab-head">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="vocab-word">${esc(v.word)}</span>
+                <span class="lang-pill">${esc(v.lang)}</span>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="r-icon-btn" style="width:30px;height:30px;" onclick="SelectionMgr.speakText('${esc(v.word).replace(/'/g, "\\'")}', '${v.lang === 'EN' ? 'en-US' : 'tr-TR'}')">🔊</button>
+                <button class="r-icon-btn" style="width:30px;height:30px;color:var(--danger);" onclick="Vocab.remove('${v.id}')">✕</button>
+              </div>
+            </div>
+            <div class="vocab-meaning">${esc(v.meaning)}</div>
+            ${v.context ? `<div class="vocab-context">“${esc(v.context.slice(0, 220))}”</div>` : ''}
+            ${v.bookTitle ? `<div style="font-size:11px; color:var(--text-2); margin-top:8px;">Kaynak: ${esc(v.bookTitle)}</div>` : ''}
+          </div>
+        `).join('');
+      },
+
+      async remove(id) {
+        await DB.del('vocab', id);
+        await this.render();
+        await App.renderStats();
+      },
+
+      openFlashcards() {
+        if (!this.items.length) return toast('Tekrar için önce kelime eklemelisin.');
+        this.fcIndex = 0;
+        this.showCard();
+        Sheets.open('sheet-flashcards');
+      },
+
+      showCard() {
+        const item = this.items[this.fcIndex];
+        $('fcInner').classList.remove('flipped');
+        $('fcCounter').textContent = `${this.fcIndex + 1} / ${this.items.length}`;
+        $('fcLang').textContent = item.lang;
+        $('fcFront').textContent = item.word;
+        $('fcMeaning').textContent = item.meaning;
+        $('fcContext').textContent = item.context ? `“${item.context.slice(0, 180)}”` : '';
+      },
+
+      flipCard() { $('fcInner').classList.toggle('flipped'); },
+      nextCard() {
+        this.fcIndex = (this.fcIndex + 1) % this.items.length;
+        this.showCard();
+      },
+      speakCurrentCard() {
+        const item = this.items[this.fcIndex];
+        SelectionMgr.speakText(item.word, item.lang === 'EN' ? 'en-US' : 'tr-TR');
+      },
+
+      exportMarkdown() {
+        if (!this.items.length) return toast('Dışa aktarılacak kelime yok.');
+        let md = `# Nocturne Kelime Havuzu (${this.items.length} Kelime)\n\n`;
+        for (let i = 0; i < this.items.length; i += 30) {
+          const group = this.items.slice(i, i + 30);
+          md += `## Grup ${Math.floor(i / 30) + 1} (${i + 1}–${i + group.length})\n\n`;
+          group.forEach((v, idx) => {
+            md += `${idx + 1}. **${v.word}** (${v.lang}) — ${v.meaning}\n`;
+            if (v.context) md += `   > "${v.context.slice(0, 180)}" *(${v.bookTitle})*\n`;
+          });
+          md += '\n';
+        }
+        downloadFile(`nocturne-kelimeler-${new Date().toISOString().slice(0,10)}.md`, md, 'text/markdown');
+      }
+    };
+
+    // ================= NOTES & HIGHLIGHTS HUB =================
+    const Notes = {
+      items: [],
+      filter: 'all',
+
+      setFilter(f, btn) {
+        this.filter = f;
+        btn.parentElement.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+        this.render();
+      },
+
+      async render() {
+        this.items = (await DB.getAll('highlights')).sort((a, b) => b.createdAt - a.createdAt);
+        const filtered = this.items.filter(n => this.filter === 'all' || n.color === this.filter);
+        const list = $('notesList');
+
+        if (!filtered.length) {
+          list.innerHTML = `<div class="empty-state"><h3>Henüz Alıntı veya Not Yok</h3><p>Kitaplarda altını çizdiğin her satır ve eklediğin notlar otomatik olarak burada toplanır.</p></div>`;
+          return;
+        }
+
+        const colorHex = { yellow:'#F2C94C', blue:'#7AA2F7', green:'#6FCF97', rose:'#E56B6F', purple:'#BB86FC' };
+        list.innerHTML = filtered.map(n => `
+          <div class="note-item" style="border-left:3px solid ${colorHex[n.color] || '#E2B978'};">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:11.5px; color:var(--text-2); font-weight:600;">${esc(n.bookTitle)}</span>
+              <button class="r-icon-btn" style="width:28px;height:28px;color:var(--danger);" onclick="Notes.remove('${n.id}')">✕</button>
+            </div>
+            <div style="font-family:'Literata',serif; font-size:15px; line-height:1.6; color:var(--text-0); margin-bottom:${n.note ? '10px' : '0'};">“${esc(n.text)}”</div>
+            ${n.note ? `<div style="background:var(--bg-2); padding:10px 12px; border-radius:10px; font-size:13px; color:var(--accent);">${esc(n.note)}</div>` : ''}
+          </div>
+        `).join('');
+      },
+
+      async remove(id) {
+        await DB.del('highlights', id);
+        await this.render();
+        toast('Alıntı silindi.');
+      },
+
+      exportMarkdown() {
+        if (!this.items.length) return toast('Dışa aktarılacak not yok.');
+        let md = `# Nocturne Alıntılar & Notlar\n\n`;
+        this.items.forEach(n => {
+          md += `### ${n.bookTitle}\n> "${n.text}"\n`;
+          if (n.note) md += `- **Not:** ${n.note}\n`;
+          md += `\n`;
+        });
+        downloadFile(`nocturne-notlar-${new Date().toISOString().slice(0,10)}.md`, md, 'text/markdown');
+      }
+    };
+
+    // ================= SETTINGS & BACKUP =================
+    const Settings = {
+      loadUI() {
+        const key = AI.getKey();
+        $('apiKeyInput').value = key;
+        $('aiModelSelect').value = AI.getModel();
+        const badge = $('apiStatusBadge');
+        if (key) {
+          badge.textContent = key.startsWith('AQ.') ? 'Aktif (Vertex AQ.)' : 'Aktif (Studio AIza)';
+          badge.style.color = 'var(--success)';
+        } else {
+          badge.textContent = 'Yapılandırılmadı';
+          badge.style.color = 'var(--text-2)';
+        }
+      },
+
+      saveAI() {
+        localStorage.setItem('nocturne_api_key', $('apiKeyInput').value.trim());
+        localStorage.setItem('nocturne_ai_model', $('aiModelSelect').value);
+        this.loadUI();
+        toast('Yapay zeka ayarları kaydedildi.');
+      },
+
+      async testAI() {
+        this.saveAI();
+        const out = $('apiTestOutput');
+        out.innerHTML = `<span class="spinner"></span> Bağlantı test ediliyor...`;
+        const t0 = performance.now();
+        try {
+          const res = await AI.generate([{ text: 'Sadece "Nocturne bağlantısı başarılı." yaz.' }]);
+          const ms = Math.round(performance.now() - t0);
+          out.innerHTML = `<span style="color:var(--success);">✓ Başarılı!</span> Model: <b>${esc(res.model)}</b> (${ms} ms) — "${esc(res.text.trim())}"`;
+        } catch (err) {
+          out.innerHTML = `<span style="color:var(--danger);">✕ Hata:</span> ${esc(err.message)}`;
+        }
+      },
+
+      async clearAICache() {
+        await DB.clear('ai_cache');
+        toast('AI önbelleği temizlendi.');
+      }
+    };
+
+    const Backup = {
+      async exportAll() {
+        const payload = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          highlights: await DB.getAll('highlights'),
+          vocab: await DB.getAll('vocab'),
+          booksProgress: (await DB.getAll('books_meta')).map(b => ({
+            title: b.title, currentUnit: b.currentUnit, progress: b.progress, status: b.status, favorite: b.favorite, readMinutes: b.readMinutes
+          }))
+        };
+        downloadFile(`nocturne-yedek-${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+        toast('Yedek dosyası indirildi.');
+      },
+
+      async importAll(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const data = JSON.parse(await file.text());
+          for (const h of (data.highlights || [])) await DB.put('highlights', h);
+          for (const v of (data.vocab || [])) await DB.put('vocab', v);
+          if (data.booksProgress) {
+            const existing = await DB.getAll('books_meta');
+            for (const bp of data.booksProgress) {
+              const match = existing.find(b => b.title === bp.title);
+              if (match) {
+                Object.assign(match, { currentUnit: bp.currentUnit, progress: bp.progress, status: bp.status, favorite: bp.favorite, readMinutes: bp.readMinutes });
+                await DB.put('books_meta', match);
+              }
+            }
+          }
+          await App.refreshAll();
+          toast('Yedek başarıyla geri yüklendi.');
+        } catch (err) {
+          toast('Geçersiz yedek dosyası.');
+        }
+        e.target.value = '';
+      }
+    };
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => App.init());
+  </script>
+</body>
+</html>
