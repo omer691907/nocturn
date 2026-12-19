@@ -1,0 +1,19 @@
+{
+  "name": "Nocturne — AI Reading Studio",
+  "short_name": "Nocturne",
+  "description": "Minimalist AMOLED e-kitap okuyucu, yapay zeka asistanı ve kelime havuzu.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090B",
+  "theme_color": "#09090B",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%2309090B'/%3E%3Crect x='36' y='36' width='440' height='440' rx='88' fill='none' stroke='%23E2B978' stroke-opacity='0.25' stroke-width='8'/%3E%3Cpath d='M168 144h112c56 0 96 34 96 86 0 38-22 68-58 80l64 86h-62l-56-78h-44v78h-52V144zm52 46v84h54c30 0 48-16 48-42s-18-42-48-42h-54z' fill='%23E2B978' opacity='0.12'/%3E%3Cpath d='M172 364V148h46l102 138V148h46v216h-44L218 224v140h-46z' fill='%23E2B978'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
